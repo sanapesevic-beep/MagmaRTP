@@ -1,0 +1,39 @@
+prefix: "<gradient:#9D00FF:#FF5500><bold>MagmaRTP</bold></gradient> <dark_gray>» <reset>"
+
+no-permission: "%prefix%<red>У вас нет прав на это действие!"
+only-players: "Команда доступна только игрокам."
+unknown-world: "%prefix%<red>Указанный мир не найден! Используйте: <yellow>/rtp [world|nether|end]"
+in-combat: "%prefix%<red>Нельзя использовать /rtp во время боя!"
+already-teleporting: "%prefix%<yellow>Вы уже телепортируетесь! Не двигайтесь."
+cooldown: "%prefix%<red>Подождите ещё <gold>%time% сек. <red>перед повторным телепортом."
+not-enough-money: "%prefix%<red>Недостаточно монет! Нужно: <gold>%cost% монет<red>."
+searching: "%prefix%<gray>Подбираем безопасную точку высадки..."
+failed-search: "%prefix%<red>Не удалось найти безопасное место (кругом лава, пустота или приваты). Попробуйте ещё раз!"
+reload-success: "%prefix%<green>Конфигурация и сообщения успешно перезагружены!"
+
+countdown:
+  title: "<gradient:#9D00FF:#FF5500><bold>%seconds%</bold></gradient>"
+  subtitle: "<gray>Не двигайтесь и не получайте урон..."
+  actionbar: "<gray>Телепортация через <gold><bold>%seconds%</bold> <gray>сек..."
+
+cancelled:
+  move: "%prefix%<red>Телепортация отменена — вы сдвинулись с места!"
+  damage: "%prefix%<red>Телепортация отменена — вы получили или нанесли урон!"
+  combat: "%prefix%<red>Телепортация отменена — вы вошли в режим боя!"
+
+success:
+  chat: "%prefix%<green>Вы телепортировались в <white>%world% <gray>(<yellow>X: %x%, Y: %y%, Z: %z%<gray>)!"
+  title: "<gradient:#9D00FF:#FF5500><bold>ТЕЛЕПОРТАЦИЯ!</bold></gradient>"
+  subtitle: "<gray>Выданы огнестойкость и щит на <gold>%sec% сек."
+
+protection:
+  actionbar: "<gradient:#9D00FF:#FF5500>🛡 Защита и огнестойкость:</gradient> <white><bold>%time%</bold> <gray>сек."
+  removed-attack: "%prefix%<yellow>Вы атаковали цель — щит неуязвимости снят досрочно!"
+  ended: "<gray>Время защиты после телепортации истекло."
+
+menu-status:
+  ready: "<green>Доступно"
+  cooldown: "<red>КД: %time% сек."
+  no-money: "<red>Не хватает монет"
+  no-perm: "<red>Нет доступа"
+  
