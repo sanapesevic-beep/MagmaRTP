@@ -1,0 +1,95 @@
+settings:
+  # Задержка перед телепортом в секундах (анти-лив из PvP)
+  teleport-delay: 3
+  # Отменять телепорт при движении с блока? (поворот головы разрешён)
+  cancel-on-move: true
+  # Отменять телепорт при получении или нанесении урона?
+  cancel-on-damage: true
+  # Блокировать /rtp в режиме PvP (проверка CombatLogX / AntiRelog)?
+  block-in-combat: true
+  # Сколько секунд действует огнестойкость и неуязвимость после телепорта
+  protection-seconds: 5
+  # Снимать неуязвимость досрочно, если игрок сам ударил кого-то?
+  remove-protection-on-attack: true
+  # Максимум попыток поиска безопасного чанка
+  max-attempts: 35
+
+menu:
+  title: "<gradient:#9D00FF:#FF5500><bold>Магматический Телепорт</bold></gradient>"
+  size: 27
+  filler:
+    enabled: true
+    material: BLACK_STAINED_GLASS_PANE
+    name: " "
+
+# Профили телепортации
+profiles:
+  world:
+    world: "world"
+    min-radius: 100
+    max-radius: 800
+    cost: 0.0
+    cooldown: 15
+    permission: ""
+    menu-item:
+      slot: 11
+      material: GRASS_BLOCK
+      name: "<gradient:#55FF55:#00AA00><bold>Обычный мир</bold></gradient>"
+      lore:
+        - ""
+        - "<gray>Телепортация в случайную точку"
+        - "<gray>основного мира для выживания."
+        - ""
+        - "<gray>▪ Радиус: <white>от -800 до 800 блоков"
+        - "<gray>▪ Стоимость: <green>Бесплатно"
+        - "<gray>▪ Задержка: <yellow>3 сек."
+        - "<gray>▪ Статус: %status%"
+        - ""
+        - "<gradient:#9D00FF:#FF5500>▶ Нажми, чтобы телепортироваться</gradient>"
+
+  nether:
+    world: "world_nether"
+    min-radius: 50
+    max-radius: 800
+    cost: 5000.0
+    cooldown: 0
+    permission: ""
+    menu-item:
+      slot: 13
+      material: NETHERRACK
+      name: "<gradient:#FF5555:#AA0000><bold>Нижний мир (Ад)</bold></gradient>"
+      lore:
+        - ""
+        - "<gray>Опасные земли незерита,"
+        - "<gray>крепостей и древних обломков."
+        - ""
+        - "<gray>▪ Радиус: <white>от -800 до 800 блоков"
+        - "<gray>▪ Стоимость: <gold>5 000 монет"
+        - "<gray>▪ Задержка: <yellow>3 сек."
+        - "<gray>▪ Статус: %status%"
+        - ""
+        - "<gradient:#9D00FF:#FF5500>▶ Нажми, чтобы телепортироваться</gradient>"
+
+  end:
+    world: "world_the_end"
+    min-radius: 150
+    max-radius: 1500
+    cost: 15000.0
+    cooldown: 0
+    permission: ""
+    menu-item:
+      slot: 15
+      material: END_STONE
+      name: "<gradient:#D580FF:#9D00FF><bold>Край (Энд)</bold></gradient>"
+      lore:
+        - ""
+        - "<gray>Далёкие острова Энда,"
+        - "<gray>шалкеры и элитры."
+        - ""
+        - "<gray>▪ Радиус: <white>от -1500 до 1500 блоков"
+        - "<gray>▪ Стоимость: <gold>15 000 монет"
+        - "<gray>▪ Задержка: <yellow>3 сек."
+        - "<gray>▪ Статус: %status%"
+        - ""
+        - "<gradient:#9D00FF:#FF5500>▶ Нажми, чтобы телепортироваться</gradient>"
+        
