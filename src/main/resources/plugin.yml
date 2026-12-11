@@ -1,0 +1,28 @@
+name: MagmaRTP
+version: 1.0.0
+main: ru.magmaworld.magmartp.MagmaRTP
+api-version: '1.21'
+author: MagmaWorld
+depend: [Vault]
+softdepend: [WorldGuard, ProtectionStones, CombatLogX, AntiRelog]
+
+commands:
+  rtp:
+    description: Случайная телепортация по мирам MagmaWorld
+    usage: /rtp [world|nether|end|reload]
+    aliases: [wild, randomtp]
+
+permissions:
+  magmartp.use:
+    description: Доступ к команде /rtp
+    default: true
+  magmartp.bypass.delay:
+    description: Телепортация без 3-секундной задержки
+    default: op
+  magmartp.bypass.cooldown:
+    description: Телепортация без кулдауна
+    default: op
+  magmartp.admin:
+    description: Перезагрузка конфигурации /rtp reload
+    default: op
+    
