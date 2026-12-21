@@ -18,11 +18,20 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 public class RtpMenu implements Listener {
 
     private static final int MENU_SIZE = 54;
     private static final int BACK_SLOT = 49;
+
+    // Аккуратная рамка только по краям (центр свободен)
+    private static final Set<Integer> ORANGE_BORDER_SLOTS = Set.of(
+            0, 8, 9, 17, 36, 44, 45, 53
+    );
+    private static final Set<Integer> BLACK_BORDER_SLOTS = Set.of(
+            1, 2, 6, 7, 18, 27, 35, 46, 47, 51, 52
+    );
 
     private final MagmaRTP plugin;
 
@@ -38,16 +47,51 @@ public class RtpMenu implements Listener {
         Inventory inv = Bukkit.createInventory(holder, MENU_SIZE, title);
         holder.setInventory(inv);
 
+        applySideBorder(inv);
+
         for (RtpProfile profile : plugin.getProfiles().values()) {
             if ("events".equalsIgnoreCase(profile.id())) continue;
-            if (profile.slot() < 0 || profile.slot() >= MENU_SIZE) continue;
-            inv.setItem(profile.slot(), buildProfileItem(player, profile));
+            int slot = resolveProfileSlot(profile);
+            if (slot < 0 || slot >= MENU_SIZE) continue;
+            inv.setItem(slot, buildProfileItem(player, profile));
         }
 
         inv.setItem(BACK_SLOT, buildBackButton());
 
         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.2f);
         player.openInventory(inv);
+    }
+
+    private int resolveProfileSlot(RtpProfile profile) {
+        int rawSlot = profile.slot();
+        // Спускаем старые слоты 2-го ряда (11/13/15) на строку ниже (20/22/24)
+        if (rawSlot >= 9 && rawSlot <= 17) {
+            return rawSlot + 9;
+        }
+        return rawSlot;
+    }
+
+    private void applySideBorder(Inventory inv) {
+        ItemStack orangeGlass = createGlass(Material.ORANGE_STAINED_GLASS_PANE, " ");
+        ItemStack blackGlass = createGlass(Material.BLACK_STAINED_GLASS_PANE, " ");
+
+        for (int slot : ORANGE_BORDER_SLOTS) {
+            inv.setItem(slot, orangeGlass);
+        }
+        for (int slot : BLACK_BORDER_SLOTS) {
+            inv.setItem(slot, blackGlass);
+        }
+    }
+
+    private ItemStack createGlass(Material material, String name) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.displayName(noItalic(plugin.format(name)));
+            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS);
+            item.setItemMeta(meta);
+        }
+        return item;
     }
 
     private ItemStack buildBackButton() {
@@ -129,7 +173,7 @@ public class RtpMenu implements Listener {
 
         for (RtpProfile profile : plugin.getProfiles().values()) {
             if ("events".equalsIgnoreCase(profile.id())) continue;
-            if (profile.slot() == clickedSlot) {
+            if (resolveProfileSlot(profile) == clickedSlot) {
                 player.closeInventory();
                 plugin.getRtpManager().startTeleport(player, profile);
                 return;
