@@ -1,5 +1,6 @@
 package ru.magmaworld.magmartp;
 
+import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -37,6 +38,23 @@ public class RtpCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (args.length > 0 && args[0].equalsIgnoreCase("setevent")) {
+            if (!sender.hasPermission("magmartp.admin")) {
+                player.sendMessage(plugin.getMessage("no-permission"));
+                return true;
+            }
+            Location loc = player.getLocation();
+            plugin.getRtpManager().setEventCenter(loc);
+            plugin.getConfig().set("events.enabled", true);
+            plugin.getConfig().set("events.center.world", loc.getWorld().getName());
+            plugin.getConfig().set("events.center.x", loc.getBlockX());
+            plugin.getConfig().set("events.center.z", loc.getBlockZ());
+            plugin.saveConfig();
+            player.sendMessage(plugin.format("&#FF8800[MagmaRTP] &fТочка ивента сохранена: &#55FF55"
+                    + loc.getWorld().getName() + " " + loc.getBlockX() + ", " + loc.getBlockZ()));
+            return true;
+        }
+
         if (!player.hasPermission("magmartp.use")) {
             player.sendMessage(plugin.getMessage("no-permission"));
             return true;
@@ -64,13 +82,18 @@ public class RtpCommand implements CommandExecutor, TabCompleter {
 
         String prefix = args[0].toLowerCase(Locale.ROOT);
         List<String> suggestions = new ArrayList<>(plugin.getProfiles().keySet());
+        if (!suggestions.contains("events")) {
+            suggestions.add("events");
+        }
 
         if (sender.hasPermission("magmartp.admin")) {
             suggestions.add("reload");
+            suggestions.add("setevent");
         }
 
         return suggestions.stream()
                 .filter(s -> s.startsWith(prefix))
+                .distinct()
                 .toList();
     }
 }
