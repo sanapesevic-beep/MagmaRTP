@@ -1,9 +1,14 @@
 package ru.magmaworld.magmartp;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.milkbowl.vault.economy.Economy;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -15,8 +20,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MagmaRTP extends JavaPlugin {
+
+    private static final Pattern HEX_AMP_PATTERN = Pattern.compile("&#([A-Fa-f0-9]{6})");
+    private static final LegacyComponentSerializer LEGACY_SERIALIZER = LegacyComponentSerializer.builder()
+            .character('&')
+            .hexCharacter('#')
+            .useUnusualXRepeatedCharacterHexFormat()
+            .build();
 
     private Economy economy;
     private FileConfiguration messagesConfig;
@@ -41,6 +55,7 @@ public class MagmaRTP extends JavaPlugin {
 
         this.rtpManager = new RtpManager(this);
         this.rtpMenu = new RtpMenu(this);
+        syncEventCenterFromConfig();
 
         RtpCommand rtpCommand = new RtpCommand(this);
         Objects.requireNonNull(getCommand("rtp")).setExecutor(rtpCommand);
@@ -63,6 +78,32 @@ public class MagmaRTP extends JavaPlugin {
         reloadConfig();
         loadMessages();
         loadProfiles();
+        syncEventCenterFromConfig();
+    }
+
+    public void syncEventCenterFromConfig() {
+        if (rtpManager == null) return;
+        ConfigurationSection section = getConfig().getConfigurationSection("events.center");
+        if (section == null) {
+            rtpManager.setEventCenter(null);
+            return;
+        }
+
+        String worldName = section.getString("world");
+        if (worldName == null || worldName.isBlank()) {
+            rtpManager.setEventCenter(null);
+            return;
+        }
+
+        World world = Bukkit.getWorld(worldName);
+        if (world == null) {
+            rtpManager.setEventCenter(null);
+            return;
+        }
+
+        double x = section.getDouble("x", 0.0);
+        double z = section.getDouble("z", 0.0);
+        rtpManager.setEventCenter(new Location(world, x, 64.0, z));
     }
 
     private boolean setupEconomy() {
@@ -93,7 +134,7 @@ public class MagmaRTP extends JavaPlugin {
             String worldName = p.getString("world", "world");
             int minRadius = p.getInt("min-radius", 100);
             int maxRadius = p.getInt("max-radius", 800);
-            double cost = p.getDouble("cost", 0.0);
+            double cost = p.getDouble("cost", "events".equalsIgnoreCase(key) ? 7500.0 : 0.0);
             int cooldown = p.getInt("cooldown", 0);
             String permission = p.getString("permission", "");
 
@@ -114,12 +155,29 @@ public class MagmaRTP extends JavaPlugin {
     }
 
     public Component format(String raw) {
-        String prefix = messagesConfig.getString("prefix", "");
+        if (raw == null) return Component.empty();
+        String prefix = messagesConfig != null ? messagesConfig.getString("prefix", "") : "";
         String replaced = raw.replace("%prefix%", prefix);
-        return miniMessage.deserialize("<!italic>" + replaced);
+
+        if (replaced.contains("<") && replaced.contains(">")) {
+            return miniMessage.deserialize("<!italic>" + replaced);
+        }
+
+        Matcher matcher = HEX_AMP_PATTERN.matcher(replaced);
+        StringBuffer sb = new StringBuffer();
+        while (matcher.find()) {
+            matcher.appendReplacement(sb, "&#" + matcher.group(1).toUpperCase());
+        }
+        matcher.appendTail(sb);
+
+        return LEGACY_SERIALIZER.deserialize(sb.toString()).decoration(TextDecoration.ITALIC, false);
     }
 
     public String getRawMessage(String path) {
+        if (messagesConfig == null) return "<red>Missing message: " + path;
+        if ("no-event".equals(path) && !messagesConfig.contains("no-event")) {
+            return "&#FF4444Сейчас нет активного ивента для телепортации.";
+        }
         return messagesConfig.getString(path, "<red>Missing message: " + path);
     }
 
