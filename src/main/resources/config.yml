@@ -1,4 +1,4 @@
-settings:
+Settings:
   # Задержка перед телепортом в секундах (анти-лив из PvP)
   teleport-delay: 3
   # Отменять телепорт при движении с блока? (поворот головы разрешён)
@@ -16,11 +16,21 @@ settings:
 
 menu:
   title: "<gradient:#9D00FF:#FF5500><bold>Магматический Телепорт</bold></gradient>"
-  size: 27
+  size: 54
   filler:
     enabled: true
     material: BLACK_STAINED_GLASS_PANE
     name: " "
+
+events:
+  enabled: true
+  min-radius: 100
+  max-radius: 300
+  cooldown: 30
+  center:
+    world: "world"
+    x: 0
+    z: 0
 
 # Профили телепортации
 profiles:
@@ -92,4 +102,26 @@ profiles:
         - "<gray>▪ Статус: %status%"
         - ""
         - "<gradient:#9D00FF:#FF5500>▶ Нажми, чтобы телепортироваться</gradient>"
+
+  events:
+    world: "world"
+    min-radius: 100
+    max-radius: 300
+    cost: 7500.0
+    cooldown: 30
+    permission: ""
+    menu-item:
+      slot: 25
+      material: FIREWORK_STAR
+      name: "<gradient:#FF8800:#FF4444><bold>РТП Ивенты</bold></gradient>"
+      lore:
+        - ""
+        - "<gray>Телепортация в зону события"
+        - "<gray>в радиусе 100–300 блоков."
+        - ""
+        - "<gray>▪ Стоимость: <gold>7 500 монет"
+        - "<gray>▪ Задержка: <yellow>3 сек."
+        - "<gray>▪ Статус: %status%"
+        - ""
+        - "<gradient:#FF8800:#FF4444>▶ Нажми, чтобы телепортироваться</gradient>"
         
