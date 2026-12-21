@@ -24,6 +24,7 @@ public class RtpMenu implements Listener {
 
     private static final int MENU_SIZE = 54;
     private static final int BACK_SLOT = 49;
+    // Слот под курсором на твоих скринах (меняй здесь, если нужно другое место)
     private static final int EVENTS_SLOT = 34;
     private static final double DEFAULT_EVENTS_COST = 7500.0;
 
@@ -56,7 +57,8 @@ public class RtpMenu implements Listener {
         for (RtpProfile profile : plugin.getProfiles().values()) {
             if ("events".equalsIgnoreCase(profile.id())) {
                 hasEventsProfile = true;
-                inv.setItem(EVENTS_SLOT, buildProfileItem(player, profile));
+                int targetSlot = resolveEventsSlot(profile);
+                inv.setItem(targetSlot, buildProfileItem(player, profile));
                 continue;
             }
             if (profile.slot() < 0 || profile.slot() >= MENU_SIZE) continue;
@@ -73,13 +75,14 @@ public class RtpMenu implements Listener {
         player.openInventory(inv);
     }
 
-    private void applyBorder(Inventory inv) {
-        Material defaultMat = Material.matchMaterial(
-                plugin.getConfig().getString("menu.filler.material", "GRAY_STAINED_GLASS_PANE")
-        );
-        if (defaultMat == null) defaultMat = Material.GRAY_STAINED_GLASS_PANE;
+    private int resolveEventsSlot(RtpProfile profile) {
+        if (profile.slot() >= 0 && profile.slot() < MENU_SIZE) {
+            return profile.slot();
+        }
+        return EVENTS_SLOT;
+    }
 
-        ItemStack baseFiller = createGlass(defaultMat, plugin.getConfig().getString("menu.filler.name", " "));
+    private void applyBorder(Inventory inv) {
         ItemStack orangeGlass = createGlass(Material.ORANGE_STAINED_GLASS_PANE, " ");
         ItemStack blackGlass = createGlass(Material.BLACK_STAINED_GLASS_PANE, " ");
 
@@ -89,7 +92,7 @@ public class RtpMenu implements Listener {
             } else if (BLACK_BORDER_SLOTS.contains(i)) {
                 inv.setItem(i, blackGlass);
             } else {
-                inv.setItem(i, baseFiller);
+                inv.setItem(i, null);
             }
         }
     }
@@ -218,8 +221,10 @@ public class RtpMenu implements Listener {
             return;
         }
 
-        if (clickedSlot == EVENTS_SLOT) {
-            RtpProfile eventsProfile = plugin.getProfiles().get("events");
+        RtpProfile eventsProfile = plugin.getProfiles().get("events");
+        int eventsSlot = eventsProfile != null ? resolveEventsSlot(eventsProfile) : EVENTS_SLOT;
+
+        if (clickedSlot == eventsSlot) {
             if (eventsProfile == null) {
                 eventsProfile = new RtpProfile(
                         "events",
