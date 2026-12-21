@@ -24,14 +24,14 @@ public class RtpMenu implements Listener {
 
     private static final int MENU_SIZE = 54;
     private static final int BACK_SLOT = 49;
-    private static final int EVENTS_SLOT = 25;
+    private static final int EVENTS_SLOT = 34;
     private static final double DEFAULT_EVENTS_COST = 7500.0;
 
     private static final Set<Integer> ORANGE_BORDER_SLOTS = Set.of(
             0, 8, 9, 17, 36, 44, 45, 53
     );
     private static final Set<Integer> BLACK_BORDER_SLOTS = Set.of(
-            1, 7, 18, 27, 35, 46, 52
+            1, 7, 18, 27, 46, 52
     );
 
     private final MagmaRTP plugin;
@@ -56,6 +56,8 @@ public class RtpMenu implements Listener {
         for (RtpProfile profile : plugin.getProfiles().values()) {
             if ("events".equalsIgnoreCase(profile.id())) {
                 hasEventsProfile = true;
+                inv.setItem(EVENTS_SLOT, buildProfileItem(player, profile));
+                continue;
             }
             if (profile.slot() < 0 || profile.slot() >= MENU_SIZE) continue;
             inv.setItem(profile.slot(), buildProfileItem(player, profile));
@@ -158,7 +160,9 @@ public class RtpMenu implements Listener {
         String status;
         long cdLeft = plugin.getRtpManager().getRemainingCooldown(player, profile);
 
-        if (profile.permission() != null && !profile.permission().isEmpty() && !player.hasPermission(profile.permission())) {
+        if ("events".equalsIgnoreCase(profile.id()) && !plugin.getRtpManager().hasActiveEvent()) {
+            status = "&#FF4444Нет события";
+        } else if (profile.permission() != null && !profile.permission().isEmpty() && !player.hasPermission(profile.permission())) {
             status = plugin.getRawMessage("menu-status.no-perm");
         } else if (cdLeft > 0) {
             status = plugin.getRawMessage("menu-status.cooldown").replace("%time%", String.valueOf(cdLeft));
@@ -214,14 +218,6 @@ public class RtpMenu implements Listener {
             return;
         }
 
-        for (RtpProfile profile : plugin.getProfiles().values()) {
-            if (profile.slot() == clickedSlot) {
-                player.closeInventory();
-                plugin.getRtpManager().startTeleport(player, profile);
-                return;
-            }
-        }
-
         if (clickedSlot == EVENTS_SLOT) {
             RtpProfile eventsProfile = plugin.getProfiles().get("events");
             if (eventsProfile == null) {
@@ -241,6 +237,16 @@ public class RtpMenu implements Listener {
             }
             player.closeInventory();
             plugin.getRtpManager().startTeleport(player, eventsProfile);
+            return;
+        }
+
+        for (RtpProfile profile : plugin.getProfiles().values()) {
+            if ("events".equalsIgnoreCase(profile.id())) continue;
+            if (profile.slot() == clickedSlot) {
+                player.closeInventory();
+                plugin.getRtpManager().startTeleport(player, profile);
+                return;
+            }
         }
     }
 
