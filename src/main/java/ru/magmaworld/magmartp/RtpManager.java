@@ -38,6 +38,14 @@ public class RtpManager implements Listener {
         this.runtimeEventCenter = center == null ? null : center.clone();
     }
 
+    public boolean hasActiveEvent() {
+        if (!plugin.getConfig().getBoolean("events.enabled", false)) {
+            return false;
+        }
+        Location center = getEventCenter();
+        return center != null && center.getWorld() != null;
+    }
+
     public Location getEventCenter() {
         if (runtimeEventCenter != null && runtimeEventCenter.getWorld() != null) {
             return runtimeEventCenter.clone();
@@ -126,15 +134,11 @@ public class RtpManager implements Listener {
         Location center = null;
         World world;
         if (isEventRtp(profile)) {
-            if (!plugin.getConfig().getBoolean("events.enabled", true)) {
-                player.sendMessage(plugin.getMessage("no-event"));
+            if (!hasActiveEvent()) {
+                player.sendMessage(plugin.format("&#FF4444На текущий момент нет события."));
                 return;
             }
             center = getEventCenter();
-            if (center == null || center.getWorld() == null) {
-                player.sendMessage(plugin.getMessage("no-event"));
-                return;
-            }
             world = center.getWorld();
         } else {
             world = Bukkit.getWorld(profile.worldName());
