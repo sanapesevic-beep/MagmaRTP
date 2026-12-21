@@ -2,13 +2,20 @@ prefix: "<gradient:#9D00FF:#FF5500><bold>MagmaRTP</bold></gradient> <dark_gray>�
 
 no-permission: "%prefix%<red>У вас нет прав на это действие!"
 only-players: "Команда доступна только игрокам."
-unknown-world: "%prefix%<red>Указанный мир не найден! Используйте: <yellow>/rtp [world|nether|end]"
+unknown-world: "%prefix%<red>Указанный мир не найден! Используйте: <yellow>/rtp [world|nether|end|events]"
 in-combat: "%prefix%<red>Нельзя использовать /rtp во время боя!"
 already-teleporting: "%prefix%<yellow>Вы уже телепортируетесь! Не двигайтесь."
 cooldown: "%prefix%<red>Подождите ещё <gold>%time% сек. <red>перед повторным телепортом."
+no-money: "%prefix%<red>Недостаточно монет! Нужно: <gold>%cost% монет<red>."
 not-enough-money: "%prefix%<red>Недостаточно монет! Нужно: <gold>%cost% монет<red>."
+no-event: "%prefix%<red>Сейчас нет активного ивента для телепортации!"
+world-not-found: "%prefix%<red>Мир для телепортации не найден!"
 searching: "%prefix%<gray>Подбираем безопасную точку высадки..."
+no-safe-location: "%prefix%<red>Не удалось найти безопасное место (кругом лава, пустота или приваты). Попробуйте ещё раз!"
 failed-search: "%prefix%<red>Не удалось найти безопасное место (кругом лава, пустота или приваты). Попробуйте ещё раз!"
+teleport-start: "%prefix%<gray>Телепортация через <gold>%time% сек.<gray>. Не двигайтесь!"
+teleport-cancelled: "%prefix%<red>Телепортация отменена!"
+teleport-success: "%prefix%<green>Вы телепортировались в <white>%world% <gray>(<yellow>X: %x%, Y: %y%, Z: %z%<gray>)!"
 reload-success: "%prefix%<green>Конфигурация и сообщения успешно перезагружены!"
 
 countdown:
