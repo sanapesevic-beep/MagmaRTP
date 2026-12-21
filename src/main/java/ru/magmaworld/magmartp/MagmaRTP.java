@@ -9,21 +9,28 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public class MagmaRTP extends JavaPlugin {
+public class MagmaRTP extends JavaPlugin implements Listener {
 
     private static final Pattern HEX_AMP_PATTERN = Pattern.compile("&#([A-Fa-f0-9]{6})");
     private static final LegacyComponentSerializer LEGACY_SERIALIZER = LegacyComponentSerializer.builder()
@@ -58,9 +65,11 @@ public class MagmaRTP extends JavaPlugin {
         syncEventCenterFromConfig();
 
         RtpCommand rtpCommand = new RtpCommand(this);
-        Objects.requireNonNull(getCommand("rtp")).setExecutor(rtpCommand);
-        Objects.requireNonNull(getCommand("rtp")).setTabCompleter(rtpCommand);
+        PluginCommand cmd = Objects.requireNonNull(getCommand("rtp"));
+        cmd.setExecutor(rtpCommand);
+        cmd.setTabCompleter(rtpCommand);
 
+        getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(rtpManager, this);
         getServer().getPluginManager().registerEvents(rtpMenu, this);
 
@@ -106,6 +115,30 @@ public class MagmaRTP extends JavaPlugin {
         rtpManager.setEventCenter(new Location(world, x, 64.0, z));
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onRtpPreprocess(PlayerCommandPreprocessEvent event) {
+        String raw = event.getMessage().trim();
+        if (!raw.startsWith("/")) return;
+
+        String withoutSlash = raw.substring(1);
+        String[] parts = withoutSlash.split("\\s+");
+        String cmd = parts[0].toLowerCase(Locale.ROOT);
+
+        if (!cmd.equals("rtp") && !cmd.equals("magmartp:rtp") && !cmd.equals("betternrtp:rtp")) {
+            return;
+        }
+
+        event.setCancelled(true);
+        String[] args = parts.length > 1
+                ? Arrays.copyOfRange(parts, 1, parts.length)
+                : new String[0];
+
+        PluginCommand pluginCommand = getCommand("rtp");
+        if (pluginCommand != null && pluginCommand.getExecutor() != null) {
+            pluginCommand.getExecutor().onCommand(event.getPlayer(), pluginCommand, "rtp", args);
+        }
+    }
+
     private boolean setupEconomy() {
         if (getServer().getPluginManager().getPlugin("Vault") == null) return false;
         RegisteredServiceProvider<Economy> rsp = getServer().getServicesManager().getRegistration(Economy.class);
@@ -147,8 +180,8 @@ public class MagmaRTP extends JavaPlugin {
             String displayName = itemSec != null ? itemSec.getString("name", key) : key;
             List<String> lore = itemSec != null ? itemSec.getStringList("lore") : List.of();
 
-            profiles.put(key.toLowerCase(), new RtpProfile(
-                    key.toLowerCase(), worldName, minRadius, maxRadius, cost, cooldown,
+            profiles.put(key.toLowerCase(Locale.ROOT), new RtpProfile(
+                    key.toLowerCase(Locale.ROOT), worldName, minRadius, maxRadius, cost, cooldown,
                     permission, slot, material, displayName, lore
             ));
         }
@@ -166,7 +199,7 @@ public class MagmaRTP extends JavaPlugin {
         Matcher matcher = HEX_AMP_PATTERN.matcher(replaced);
         StringBuffer sb = new StringBuffer();
         while (matcher.find()) {
-            matcher.appendReplacement(sb, "&#" + matcher.group(1).toUpperCase());
+            matcher.appendReplacement(sb, "&#" + matcher.group(1).toUpperCase(Locale.ROOT));
         }
         matcher.appendTail(sb);
 
@@ -176,7 +209,7 @@ public class MagmaRTP extends JavaPlugin {
     public String getRawMessage(String path) {
         if (messagesConfig == null) return "<red>Missing message: " + path;
         if ("no-event".equals(path) && !messagesConfig.contains("no-event")) {
-            return "&#FF4444Сейчас нет активного ивента для телепортации.";
+            return "&#FF4444На текущий момент нет события.";
         }
         return messagesConfig.getString(path, "<red>Missing message: " + path);
     }
