@@ -2,6 +2,7 @@ package ru.magmaworld.magmartp;
 
 import org.bukkit.*;
 import org.bukkit.block.Block;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -19,13 +20,58 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public class RtpManager implements Listener {
 
+    private static final double DEFAULT_EVENTS_COST = 7500.0;
+    private static final int DEFAULT_EVENT_MIN_RADIUS = 100;
+    private static final int DEFAULT_EVENT_MAX_RADIUS = 300;
+
     private final MagmaRTP plugin;
     private final Map<UUID, Map<String, Long>> cooldowns = new ConcurrentHashMap<>();
     private final Map<UUID, BukkitTask> pendingTeleports = new ConcurrentHashMap<>();
     private final Map<UUID, Location> startLocations = new ConcurrentHashMap<>();
+    private volatile Location runtimeEventCenter;
 
     public RtpManager(MagmaRTP plugin) {
         this.plugin = plugin;
+    }
+
+    public void setEventCenter(Location center) {
+        this.runtimeEventCenter = center == null ? null : center.clone();
+    }
+
+    public Location getEventCenter() {
+        if (runtimeEventCenter != null && runtimeEventCenter.getWorld() != null) {
+            return runtimeEventCenter.clone();
+        }
+
+        ConfigurationSection section = plugin.getConfig().getConfigurationSection("events.center");
+        if (section == null) {
+            return null;
+        }
+
+        String worldName = section.getString("world");
+        if (worldName == null || worldName.isBlank()) {
+            return null;
+        }
+
+        World world = Bukkit.getWorld(worldName);
+        if (world == null) {
+            return null;
+        }
+
+        double x = section.getDouble("x", 0.0);
+        double z = section.getDouble("z", 0.0);
+        return new Location(world, x, 64.0, z);
+    }
+
+    private boolean isEventRtp(RtpProfile profile) {
+        return "events".equalsIgnoreCase(profile.id());
+    }
+
+    private double getEffectiveCost(RtpProfile profile) {
+        if (isEventRtp(profile) && profile.cost() <= 0) {
+            return DEFAULT_EVENTS_COST;
+        }
+        return profile.cost();
     }
 
     public long getRemainingCooldown(Player player, RtpProfile profile) {
@@ -68,24 +114,41 @@ public class RtpManager implements Listener {
             return;
         }
 
-        if (profile.cost() > 0 && !player.hasPermission("magmartp.bypass.cost")) {
-            if (!plugin.getEconomy().has(player, profile.cost())) {
+        double cost = getEffectiveCost(profile);
+        if (cost > 0 && !player.hasPermission("magmartp.bypass.cost")) {
+            if (!plugin.getEconomy().has(player, cost)) {
                 player.sendMessage(plugin.format(plugin.getRawMessage("no-money")
-                        .replace("%cost%", String.valueOf(profile.cost()))));
+                        .replace("%cost%", formatCost(cost))));
                 return;
             }
         }
 
-        World world = Bukkit.getWorld(profile.worldName());
-        if (world == null) {
-            player.sendMessage(plugin.getMessage("world-not-found"));
-            return;
+        Location center = null;
+        World world;
+        if (isEventRtp(profile)) {
+            if (!plugin.getConfig().getBoolean("events.enabled", true)) {
+                player.sendMessage(plugin.getMessage("no-event"));
+                return;
+            }
+            center = getEventCenter();
+            if (center == null || center.getWorld() == null) {
+                player.sendMessage(plugin.getMessage("no-event"));
+                return;
+            }
+            world = center.getWorld();
+        } else {
+            world = Bukkit.getWorld(profile.worldName());
+            if (world == null) {
+                player.sendMessage(plugin.getMessage("world-not-found"));
+                return;
+            }
         }
 
+        final Location targetCenter = center;
         int delay = player.hasPermission("magmartp.bypass.delay") ? 0 : plugin.getConfig().getInt("teleport-delay", 3);
 
         if (delay <= 0) {
-            executeSearchAndTeleport(player, world, profile);
+            executeSearchAndTeleport(player, world, targetCenter, profile);
             return;
         }
 
@@ -107,7 +170,7 @@ public class RtpManager implements Listener {
                     pendingTeleports.remove(uuid);
                     startLocations.remove(uuid);
                     cancel();
-                    executeSearchAndTeleport(player, world, profile);
+                    executeSearchAndTeleport(player, world, targetCenter, profile);
                     return;
                 }
 
@@ -118,9 +181,12 @@ public class RtpManager implements Listener {
 
         pendingTeleports.put(uuid, task);
     }
-      private void executeSearchAndTeleport(Player player, World world, RtpProfile profile) {
+
+    private void executeSearchAndTeleport(Player player, World world, Location eventCenter, RtpProfile profile) {
         player.sendMessage(plugin.getMessage("searching"));
-        findSafeLocation(world, profile, 15).thenAccept(location -> {
+        double cost = getEffectiveCost(profile);
+
+        findSafeLocation(world, eventCenter, profile, 20).thenAccept(location -> {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (!player.isOnline()) return;
 
@@ -129,13 +195,13 @@ public class RtpManager implements Listener {
                     return;
                 }
 
-                if (profile.cost() > 0 && !player.hasPermission("magmartp.bypass.cost")) {
-                    if (!plugin.getEconomy().has(player, profile.cost())) {
+                if (cost > 0 && !player.hasPermission("magmartp.bypass.cost")) {
+                    if (!plugin.getEconomy().has(player, cost)) {
                         player.sendMessage(plugin.format(plugin.getRawMessage("no-money")
-                                .replace("%cost%", String.valueOf(profile.cost()))));
+                                .replace("%cost%", formatCost(cost))));
                         return;
                     }
-                    plugin.getEconomy().withdrawPlayer(player, profile.cost());
+                    plugin.getEconomy().withdrawPlayer(player, cost);
                 }
 
                 setCooldown(player, profile);
@@ -151,26 +217,41 @@ public class RtpManager implements Listener {
         });
     }
 
-    private CompletableFuture<Location> findSafeLocation(World world, RtpProfile profile, int attemptsLeft) {
+    private CompletableFuture<Location> findSafeLocation(World world, Location eventCenter, RtpProfile profile, int attemptsLeft) {
         if (attemptsLeft <= 0) {
             return CompletableFuture.completedFuture(null);
         }
 
-        int min = Math.min(profile.minRadius(), profile.maxRadius());
-        int max = Math.max(profile.minRadius(), profile.maxRadius());
+        int min;
+        int max;
+        int centerX = 0;
+        int centerZ = 0;
+
+        if (isEventRtp(profile) && eventCenter != null) {
+            min = plugin.getConfig().getInt("events.min-radius", DEFAULT_EVENT_MIN_RADIUS);
+            max = plugin.getConfig().getInt("events.max-radius", DEFAULT_EVENT_MAX_RADIUS);
+            centerX = eventCenter.getBlockX();
+            centerZ = eventCenter.getBlockZ();
+        } else {
+            min = profile.minRadius();
+            max = profile.maxRadius();
+        }
+
+        int clampedMin = Math.min(min, max);
+        int clampedMax = Math.max(min, max);
 
         double angle = ThreadLocalRandom.current().nextDouble(0, Math.PI * 2);
-        double distance = ThreadLocalRandom.current().nextDouble(min, max + 1);
+        double distance = ThreadLocalRandom.current().nextDouble(clampedMin, clampedMax + 1);
 
-        int x = (int) Math.round(Math.cos(angle) * distance);
-        int z = (int) Math.round(Math.sin(angle) * distance);
+        int x = centerX + (int) Math.round(Math.cos(angle) * distance);
+        int z = centerZ + (int) Math.round(Math.sin(angle) * distance);
 
         return world.getChunkAtAsync(x >> 4, z >> 4).thenCompose(chunk -> {
             Location safe = getSafeLocationInColumn(world, x, z);
             if (safe != null) {
                 return CompletableFuture.completedFuture(safe);
             }
-            return findSafeLocation(world, profile, attemptsLeft - 1);
+            return findSafeLocation(world, eventCenter, profile, attemptsLeft - 1);
         });
     }
 
@@ -212,6 +293,13 @@ public class RtpManager implements Listener {
 
     private boolean isPassable(Block block) {
         return block.isEmpty() || (!block.isLiquid() && !block.getType().isSolid());
+    }
+
+    private String formatCost(double cost) {
+        if (cost == Math.rint(cost)) {
+            return String.valueOf((long) cost);
+        }
+        return String.valueOf(cost);
     }
 
     public void cancelTeleport(UUID uuid, boolean notify) {
@@ -264,5 +352,4 @@ public class RtpManager implements Listener {
         startLocations.clear();
         cooldowns.clear();
     }
-          }
-
+}
