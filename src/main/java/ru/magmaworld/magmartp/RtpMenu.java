@@ -18,22 +18,11 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 public class RtpMenu implements Listener {
 
     private static final int MENU_SIZE = 54;
     private static final int BACK_SLOT = 49;
-    // Слот под курсором на твоих скринах (меняй здесь, если нужно другое место)
-    private static final int EVENTS_SLOT = 34;
-    private static final double DEFAULT_EVENTS_COST = 7500.0;
-
-    private static final Set<Integer> ORANGE_BORDER_SLOTS = Set.of(
-            0, 8, 9, 17, 36, 44, 45, 53
-    );
-    private static final Set<Integer> BLACK_BORDER_SLOTS = Set.of(
-            1, 7, 18, 27, 46, 52
-    );
 
     private final MagmaRTP plugin;
 
@@ -49,89 +38,16 @@ public class RtpMenu implements Listener {
         Inventory inv = Bukkit.createInventory(holder, MENU_SIZE, title);
         holder.setInventory(inv);
 
-        if (plugin.getConfig().getBoolean("menu.filler.enabled", true)) {
-            applyBorder(inv);
-        }
-
-        boolean hasEventsProfile = false;
         for (RtpProfile profile : plugin.getProfiles().values()) {
-            if ("events".equalsIgnoreCase(profile.id())) {
-                hasEventsProfile = true;
-                int targetSlot = resolveEventsSlot(profile);
-                inv.setItem(targetSlot, buildProfileItem(player, profile));
-                continue;
-            }
+            if ("events".equalsIgnoreCase(profile.id())) continue;
             if (profile.slot() < 0 || profile.slot() >= MENU_SIZE) continue;
             inv.setItem(profile.slot(), buildProfileItem(player, profile));
-        }
-
-        if (!hasEventsProfile) {
-            inv.setItem(EVENTS_SLOT, buildFallbackEventsItem(player));
         }
 
         inv.setItem(BACK_SLOT, buildBackButton());
 
         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.2f);
         player.openInventory(inv);
-    }
-
-    private int resolveEventsSlot(RtpProfile profile) {
-        if (profile.slot() >= 0 && profile.slot() < MENU_SIZE) {
-            return profile.slot();
-        }
-        return EVENTS_SLOT;
-    }
-
-    private void applyBorder(Inventory inv) {
-        ItemStack orangeGlass = createGlass(Material.ORANGE_STAINED_GLASS_PANE, " ");
-        ItemStack blackGlass = createGlass(Material.BLACK_STAINED_GLASS_PANE, " ");
-
-        for (int i = 0; i < MENU_SIZE; i++) {
-            if (ORANGE_BORDER_SLOTS.contains(i)) {
-                inv.setItem(i, orangeGlass);
-            } else if (BLACK_BORDER_SLOTS.contains(i)) {
-                inv.setItem(i, blackGlass);
-            } else {
-                inv.setItem(i, null);
-            }
-        }
-    }
-
-    private ItemStack createGlass(Material material, String name) {
-        ItemStack item = new ItemStack(material);
-        ItemMeta meta = item.getItemMeta();
-        if (meta != null) {
-            meta.displayName(noItalic(plugin.format(name)));
-            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS);
-            item.setItemMeta(meta);
-        }
-        return item;
-    }
-
-    private ItemStack buildFallbackEventsItem(Player player) {
-        RtpProfile fallback = new RtpProfile(
-                "events",
-                plugin.getConfig().getString("events.center.world", "world"),
-                plugin.getConfig().getInt("events.min-radius", 100),
-                plugin.getConfig().getInt("events.max-radius", 300),
-                DEFAULT_EVENTS_COST,
-                plugin.getConfig().getInt("events.cooldown", 30),
-                "",
-                EVENTS_SLOT,
-                Material.FIREWORK_STAR,
-                "&#FF8800&lРТП Ивенты",
-                List.of(
-                        "",
-                        " &fТелепортация в зону события",
-                        " &fРадиус: &#FF8800100-300 блоков",
-                        " &fСтоимость: &#FF8800%cost%",
-                        " &fСтатус: %status%",
-                        "",
-                        "&f → &#FF9024&nНажмите, чтобы телепортироваться.",
-                        ""
-                )
-        );
-        return buildProfileItem(player, fallback);
     }
 
     private ItemStack buildBackButton() {
@@ -159,17 +75,14 @@ public class RtpMenu implements Listener {
 
         meta.displayName(noItalic(plugin.format(profile.displayName())));
 
-        double effectiveCost = getEffectiveCost(profile);
         String status;
         long cdLeft = plugin.getRtpManager().getRemainingCooldown(player, profile);
 
-        if ("events".equalsIgnoreCase(profile.id()) && !plugin.getRtpManager().hasActiveEvent()) {
-            status = "&#FF4444Нет события";
-        } else if (profile.permission() != null && !profile.permission().isEmpty() && !player.hasPermission(profile.permission())) {
+        if (profile.permission() != null && !profile.permission().isEmpty() && !player.hasPermission(profile.permission())) {
             status = plugin.getRawMessage("menu-status.no-perm");
         } else if (cdLeft > 0) {
             status = plugin.getRawMessage("menu-status.cooldown").replace("%time%", String.valueOf(cdLeft));
-        } else if (effectiveCost > 0 && !plugin.getEconomy().has(player, effectiveCost)) {
+        } else if (profile.cost() > 0 && !plugin.getEconomy().has(player, profile.cost())) {
             status = plugin.getRawMessage("menu-status.no-money");
         } else {
             status = plugin.getRawMessage("menu-status.ready");
@@ -179,20 +92,13 @@ public class RtpMenu implements Listener {
         for (String line : profile.lore()) {
             String formatted = line
                     .replace("%status%", status)
-                    .replace("%cost%", formatCost(effectiveCost));
+                    .replace("%cost%", formatCost(profile.cost()));
             loreComponents.add(noItalic(plugin.format(formatted)));
         }
         meta.lore(loreComponents);
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS);
         item.setItemMeta(meta);
         return item;
-    }
-
-    private double getEffectiveCost(RtpProfile profile) {
-        if ("events".equalsIgnoreCase(profile.id()) && profile.cost() <= 0) {
-            return DEFAULT_EVENTS_COST;
-        }
-        return profile.cost();
     }
 
     private String formatCost(double cost) {
@@ -218,30 +124,6 @@ public class RtpMenu implements Listener {
         if (clickedSlot == BACK_SLOT) {
             player.closeInventory();
             player.performCommand("menu");
-            return;
-        }
-
-        RtpProfile eventsProfile = plugin.getProfiles().get("events");
-        int eventsSlot = eventsProfile != null ? resolveEventsSlot(eventsProfile) : EVENTS_SLOT;
-
-        if (clickedSlot == eventsSlot) {
-            if (eventsProfile == null) {
-                eventsProfile = new RtpProfile(
-                        "events",
-                        plugin.getConfig().getString("events.center.world", "world"),
-                        plugin.getConfig().getInt("events.min-radius", 100),
-                        plugin.getConfig().getInt("events.max-radius", 300),
-                        DEFAULT_EVENTS_COST,
-                        plugin.getConfig().getInt("events.cooldown", 30),
-                        "",
-                        EVENTS_SLOT,
-                        Material.FIREWORK_STAR,
-                        "&#FF8800&lРТП Ивенты",
-                        List.of()
-                );
-            }
-            player.closeInventory();
-            plugin.getRtpManager().startTeleport(player, eventsProfile);
             return;
         }
 
