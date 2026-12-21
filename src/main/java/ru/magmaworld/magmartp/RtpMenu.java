@@ -24,11 +24,14 @@ public class RtpMenu implements Listener {
 
     private static final int MENU_SIZE = 54;
     private static final int BACK_SLOT = 49;
+    private static final int EVENTS_SLOT = 25;
+    private static final double DEFAULT_EVENTS_COST = 7500.0;
+
     private static final Set<Integer> ORANGE_BORDER_SLOTS = Set.of(
             0, 8, 9, 17, 36, 44, 45, 53
     );
     private static final Set<Integer> BLACK_BORDER_SLOTS = Set.of(
-            1, 7, 18, 26, 27, 35, 46, 52
+            1, 7, 18, 27, 35, 46, 52
     );
 
     private final MagmaRTP plugin;
@@ -38,21 +41,28 @@ public class RtpMenu implements Listener {
     }
 
     public void open(Player player) {
-        int size = MENU_SIZE;
         String rawTitle = plugin.getConfig().getString("menu.title", "&#FF8800&lРТП &8| &#FF5500MagmaWorld");
         Component title = noItalic(plugin.format(rawTitle));
 
         RtpHolder holder = new RtpHolder();
-        Inventory inv = Bukkit.createInventory(holder, size, title);
+        Inventory inv = Bukkit.createInventory(holder, MENU_SIZE, title);
         holder.setInventory(inv);
 
         if (plugin.getConfig().getBoolean("menu.filler.enabled", true)) {
             applyBorder(inv);
         }
 
+        boolean hasEventsProfile = false;
         for (RtpProfile profile : plugin.getProfiles().values()) {
-            if (profile.slot() < 0 || profile.slot() >= size) continue;
+            if ("events".equalsIgnoreCase(profile.id())) {
+                hasEventsProfile = true;
+            }
+            if (profile.slot() < 0 || profile.slot() >= MENU_SIZE) continue;
             inv.setItem(profile.slot(), buildProfileItem(player, profile));
+        }
+
+        if (!hasEventsProfile) {
+            inv.setItem(EVENTS_SLOT, buildFallbackEventsItem(player));
         }
 
         inv.setItem(BACK_SLOT, buildBackButton());
@@ -91,6 +101,32 @@ public class RtpMenu implements Listener {
             item.setItemMeta(meta);
         }
         return item;
+    }
+
+    private ItemStack buildFallbackEventsItem(Player player) {
+        RtpProfile fallback = new RtpProfile(
+                "events",
+                plugin.getConfig().getString("events.center.world", "world"),
+                plugin.getConfig().getInt("events.min-radius", 100),
+                plugin.getConfig().getInt("events.max-radius", 300),
+                DEFAULT_EVENTS_COST,
+                plugin.getConfig().getInt("events.cooldown", 30),
+                "",
+                EVENTS_SLOT,
+                Material.FIREWORK_STAR,
+                "&#FF8800&lРТП Ивенты",
+                List.of(
+                        "",
+                        " &fТелепортация в зону события",
+                        " &fРадиус: &#FF8800100-300 блоков",
+                        " &fСтоимость: &#FF8800%cost%",
+                        " &fСтатус: %status%",
+                        "",
+                        "&f → &#FF9024&nНажмите, чтобы телепортироваться.",
+                        ""
+                )
+        );
+        return buildProfileItem(player, fallback);
     }
 
     private ItemStack buildBackButton() {
@@ -147,7 +183,7 @@ public class RtpMenu implements Listener {
 
     private double getEffectiveCost(RtpProfile profile) {
         if ("events".equalsIgnoreCase(profile.id()) && profile.cost() <= 0) {
-            return 7500.0;
+            return DEFAULT_EVENTS_COST;
         }
         return profile.cost();
     }
@@ -184,6 +220,27 @@ public class RtpMenu implements Listener {
                 plugin.getRtpManager().startTeleport(player, profile);
                 return;
             }
+        }
+
+        if (clickedSlot == EVENTS_SLOT) {
+            RtpProfile eventsProfile = plugin.getProfiles().get("events");
+            if (eventsProfile == null) {
+                eventsProfile = new RtpProfile(
+                        "events",
+                        plugin.getConfig().getString("events.center.world", "world"),
+                        plugin.getConfig().getInt("events.min-radius", 100),
+                        plugin.getConfig().getInt("events.max-radius", 300),
+                        DEFAULT_EVENTS_COST,
+                        plugin.getConfig().getInt("events.cooldown", 30),
+                        "",
+                        EVENTS_SLOT,
+                        Material.FIREWORK_STAR,
+                        "&#FF8800&lРТП Ивенты",
+                        List.of()
+                );
+            }
+            player.closeInventory();
+            plugin.getRtpManager().startTeleport(player, eventsProfile);
         }
     }
 
