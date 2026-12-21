@@ -15,4 +15,8 @@ public record RtpProfile(
         Material material,
         String displayName,
         List<String> lore
-) {}
+) {
+    public boolean isEventProfile() {
+        return "events".equalsIgnoreCase(id);
+    }
+}
